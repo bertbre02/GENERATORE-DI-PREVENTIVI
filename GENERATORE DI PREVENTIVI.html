@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Edil - Generatore Preventivi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: '#2E5B3A',       // Verde del logo
+            'brand-light': '#E8F0EA',
+            accent: '#8B3A3A',      // Rosso mattone del logo
+            bg: '#F4F4F4',
+            ink: '#1E2022',
+            muted: '#686D73',
+            hairline: '#D1D5DB',
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { background-color: #F4F4F4; color: #1E2022; -webkit-font-smoothing: antialiased; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    
+    /* Stile per il cursore di trascinamento */
+    .drag-handle { cursor: grab; }
+    .drag-handle:active { cursor: grabbing; }
+    tr.dragging { opacity: 0.4; background-color: #E8F0EA; }
+    
+    /* Placeholder più tenue per far capire che è un esempio */
+    ::placeholder { color: #9CA3AF !important; opacity: 0.6 !important; font-style: italic; }
+
+    /* Stile per la stampa / PDF */
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      body { background-color: #FFFFFF !important; padding: 0 !important; margin: 0 !important; font-size: 12px; }
+      .no-print { display: none !important; }
+      .print-sheet { box-shadow: none !important; border: none !important; max-width: 100% !important; margin: 0 !important; border-radius: 0 !important; padding: 0 !important; }
+      .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      
+      /* Compattamento per stampa */
+      .header-print { padding: 15px !important; }
+      .content-print { padding: 15px !important; }
+      .section-print { margin-bottom: 10px !important; }
+    }
+  </style>
+</head>
+<body class="font-sans min-h-screen flex flex-col">
+
+  <!-- SCHERMATA 1: CARICAMENTO (SPLASH) -->
+  <div id="screen-loading" class="fixed inset-0 bg-brand z-50 flex flex-col items-center justify-center text-white transition-opacity duration-500">
+    <div class="mb-6 text-center">
+      <h1 class="text-2xl font-serif mb-1">BENVENUTO</h1>
+      <h2 class="text-4xl font-bold tracking-widest text-brand-light">MARIO MESSINA</h2>
+    </div>
+    <div class="w-64 h-2 bg-brand-light/20 rounded-full overflow-hidden">
+      <div id="loading-bar" class="h-full bg-accent w-0 transition-all duration-300 ease-out rounded-full"></div>
+    </div>
+    <p class="mt-3 text-sm text-brand-light/80">Caricamento in corso...</p>
+  </div>
+
+  <!-- SCHERMATA 2: PRIMO ACCESSO (SETUP DITTA) -->
+  <div id="screen-setup" class="hidden fixed inset-0 bg-bg z-40 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-xl max-w-2xl w-full p-6 sm:p-8 border border-hairline">
+      <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold text-brand">Configurazione Iniziale</h2>
+        <p class="text-muted text-sm mt-1">Inserisci i dati della tua ditta. Verranno usati per tutti i preventivi.</p>
+      </div>
+      <form id="form-company" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Nome Ditta</label>
+            <input type="text" id="setup-nome" value="New Edil di Messina Giuseppe" class="w-full p-2.5 border border-hairline rounded-xl focus:ring-2 focus:ring-brand outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Partita IVA</label>
+            <input type="text" id="setup-piva" value="0544102 087 1" class="w-full p-2.5 border border-hairline rounded-xl focus:ring-2 focus:ring-brand outline-none" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted uppercase mb-1">Indirizzo Sede</label>
+          <input type="text" id="setup-indirizzo" value="Mons. Bella, 12 - 95022 ACI CATENA (CT)" class="w-full p-2.5 border border-hairline rounded-xl focus:ring-2 focus:ring-brand outline-none" required>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Telefono 1</label>
+            <input type="text" id="setup-tel1" value="347.6821938" class="w-full p-2.5 border border-hairline rounded-xl focus:ring-2 focus:ring-brand outline-none" required>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Telefono 2 (opzionale)</label>
+            <input type="text" id="setup-tel2" value="348.7864985" class="w-full p-2.5 border border-hairline rounded-xl focus:ring-2 focus:ring-brand outline-none">
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-brand hover:bg-brand/90 text-white font-semibold py-3 rounded-xl transition text-lg mt-4">
+          Salva e Inizia
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SCHERMATA 3: HOME -->
+  <div id="screen-home" class="hidden flex-1 flex flex-col items-center justify-center p-6">
+    <div class="max-w-xl w-full text-center space-y-6">
+      <div class="bg-white p-8 rounded-3xl shadow-sm border border-hairline">
+        
+        <!-- Logo SVG Colorato come l'originale -->
+        <svg viewBox="0 0 300 150" class="w-48 mx-auto mb-6">
+          <!-- Tetto -->
+          <path d="M 20 60 L 150 10 L 280 60" fill="none" stroke="#8B3A3A" stroke-width="4" stroke-linecap="round"/>
+          <!-- Camino -->
+          <rect x="60" y="30" width="10" height="25" fill="none" stroke="#8B3A3A" stroke-width="3"/>
+          <!-- Mattoni -->
+          <rect x="40" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="90" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="140" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="190" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="65" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="115" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <rect x="165" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+          <!-- Testo Verde -->
+          <text x="150" y="45" text-anchor="middle" font-family="'Playfair Display', serif" font-size="32" font-weight="bold" fill="#2E5B3A" font-style="italic">New Edil</text>
+          <text x="150" y="65" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#2E5B3A" font-style="italic">di Messina Giuseppe</text>
+        </svg>
+        
+        <h1 class="text-3xl font-bold text-ink mb-2">Ciao Mario!</h1>
+        <p class="text-muted mb-6">Cosa vuoi fare oggi?</p>
+        
+        <button onclick="openTemplateSelect()" class="w-full bg-brand hover:bg-brand/90 text-white font-semibold py-4 rounded-2xl transition text-lg shadow-lg flex items-center justify-center gap-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+          Crea Nuovo Preventivo
+        </button>
+      </div>
+      
+      <button onclick="openSettings()" class="text-sm text-muted hover:text-brand underline">Modifica Dati Ditta</button>
+    </div>
+  </div>
+
+  <!-- SCHERMATA 4: SCELTA TIPO PREVENTIVO -->
+  <div id="screen-template" class="hidden flex-1 flex flex-col items-center justify-center p-4">
+    <div class="max-w-3xl w-full text-center">
+      <h2 class="text-2xl font-bold text-ink mb-2">Scegli il tipo di preventivo</h2>
+      <p class="text-muted mb-8">Come vuoi che appaia il documento al tuo cliente?</p>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Opzione A: Colorato -->
+        <div onclick="startNewQuote('color')" class="cursor-pointer bg-white rounded-3xl border-2 border-transparent hover:border-brand hover:shadow-xl transition-all p-4 flex flex-col items-center group">
+          <div class="w-full h-48 bg-brand rounded-xl mb-4 relative overflow-hidden flex flex-col items-center justify-center">
+             <!-- Facsimile colorato -->
+             <div class="absolute top-4 right-4 text-white opacity-50 font-bold text-xl">#001</div>
+             <svg viewBox="0 0 300 150" class="w-32">
+                <path d="M 20 60 L 150 10 L 280 60" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+                <rect x="40" y="80" width="50" height="20" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <rect x="90" y="80" width="50" height="20" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+                <text x="150" y="45" text-anchor="middle" font-family="serif" font-size="32" font-weight="bold" fill="#FFFFFF" font-style="italic">New Edil</text>
+             </svg>
+             <div class="w-3/4 h-2 bg-white/30 rounded mt-4"></div>
+             <div class="w-1/2 h-2 bg-white/30 rounded mt-2"></div>
+          </div>
+          <h3 class="text-lg font-bold text-brand group-hover:text-brand">Opzione A: Colore</h3>
+          <p class="text-sm text-muted mt-1">Elegante, con i colori della tua azienda. Ideale per i privati.</p>
+        </div>
+
+        <!-- Opzione B: Bianco e Nero -->
+        <div onclick="startNewQuote('bw')" class="cursor-pointer bg-white rounded-3xl border-2 border-transparent hover:border-gray-800 hover:shadow-xl transition-all p-4 flex flex-col items-center group">
+          <div class="w-full h-48 bg-gray-100 border border-gray-300 rounded-xl mb-4 relative overflow-hidden flex flex-col items-center justify-center">
+             <!-- Facsimile B/N -->
+             <div class="absolute top-4 right-4 text-gray-400 font-bold text-xl">#001</div>
+             <svg viewBox="0 0 300 150" class="w-32">
+                <path d="M 20 60 L 150 10 L 280 60" fill="none" stroke="#000000" stroke-width="4"/>
+                <rect x="40" y="80" width="50" height="20" fill="none" stroke="#000000" stroke-width="2"/>
+                <rect x="90" y="80" width="50" height="20" fill="none" stroke="#000000" stroke-width="2"/>
+                <text x="150" y="45" text-anchor="middle" font-family="serif" font-size="32" font-weight="bold" fill="#000000" font-style="italic">New Edil</text>
+             </svg>
+             <div class="w-3/4 h-2 bg-gray-300 rounded mt-4"></div>
+             <div class="w-1/2 h-2 bg-gray-300 rounded mt-2"></div>
+          </div>
+          <h3 class="text-lg font-bold text-gray-800 group-hover:text-gray-900">Opzione B: Bianco e Nero</h3>
+          <p class="text-sm text-muted mt-1">Semplice e schematico. Ideale per aziende o condomini.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHERMATA 5: WIZARD PREVENTIVO -->
+  <div id="screen-wizard" class="hidden flex-1 max-w-5xl mx-auto w-full p-2 sm:p-4 pb-24">
+    
+    <!-- Barra Step -->
+    <div class="no-print flex justify-between items-center mb-4 bg-white p-3 rounded-2xl shadow-sm border border-hairline">
+      <div class="flex items-center gap-2" id="step-indicator-1"><span class="w-7 h-7 rounded-full bg-brand text-white flex items-center justify-center font-bold text-sm">1</span><span class="text-xs font-medium hidden sm:inline">Cliente</span></div>
+      <div class="h-px bg-hairline flex-1 mx-2"></div>
+      <div class="flex items-center gap-2 opacity-50" id="step-indicator-2"><span class="w-7 h-7 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center font-bold text-sm">2</span><span class="text-xs font-medium hidden sm:inline">Cantiere</span></div>
+      <div class="h-px bg-hairline flex-1 mx-2"></div>
+      <div class="flex items-center gap-2 opacity-50" id="step-indicator-3"><span class="w-7 h-7 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center font-bold text-sm">3</span><span class="text-xs font-medium hidden sm:inline">Voci</span></div>
+      <div class="h-px bg-hairline flex-1 mx-2"></div>
+      <div class="flex items-center gap-2 opacity-50" id="step-indicator-4"><span class="w-7 h-7 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center font-bold text-sm">4</span><span class="text-xs font-medium hidden sm:inline">Extra</span></div>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-xl border border-hairline p-4 sm:p-6">
+      
+      <!-- STEP 1: CLIENTE -->
+      <div id="step-1" class="step-content space-y-3">
+        <h2 class="text-xl font-bold text-ink mb-4">Dati del Cliente</h2>
+        <div>
+          <label class="block text-xs font-semibold text-muted uppercase mb-1">Nome e Cognome / Ragione Sociale</label>
+          <input type="text" id="cli-nome" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Es. Mario Rossi">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Indirizzo</label>
+            <input type="text" id="cli-indirizzo" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Via, Numero, Città">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Codice Fiscale / P.IVA</label>
+            <input type="text" id="cli-cf" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Opzionale">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Telefono</label>
+            <input type="text" id="cli-tel" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Numero di telefono">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Email</label>
+            <input type="email" id="cli-email" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="email@esempio.it">
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: CANTIERE -->
+      <div id="step-2" class="step-content hidden space-y-3">
+        <h2 class="text-xl font-bold text-ink mb-4">Dettagli del Cantiere</h2>
+        <div>
+          <label class="block text-xs font-semibold text-muted uppercase mb-1">Indirizzo Cantiere</label>
+          <input type="text" id="cant-indirizzo" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Dove si svolge il lavoro?">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted uppercase mb-1">Descrizione Lavori (Titolo)</label>
+          <input type="text" id="cant-descrizione" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Es. Ristrutturazione bagno, Rifacimento tetto...">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Durata Prevista (Giorni)</label>
+            <input type="number" id="cant-durata" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm" placeholder="Es. 30">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">Numero Preventivo</label>
+            <input type="text" id="cant-numero" class="w-full p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none bg-gray-50 text-gray-600 text-sm">
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: VOCI DI COSTO -->
+      <div id="step-3" class="step-content hidden space-y-4">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="text-xl font-bold text-ink">Voci di Lavorazione</h2>
+          <button onclick="addEmptyRow()" class="text-xs bg-brand/10 text-brand font-semibold px-3 py-1.5 rounded-lg hover:bg-brand/20 transition">+ Aggiungi Riga</button>
+        </div>
+
+        <!-- Voci Rapide (Libreria) -->
+        <div class="bg-brand-light/50 border border-brand/20 rounded-xl p-3 mb-4">
+          <p class="text-[11px] font-semibold text-brand uppercase mb-2">Clicca per aggiungere le voci più comuni:</p>
+          <div class="flex flex-wrap gap-2" id="quick-add-container"></div>
+        </div>
+
+        <!-- Tabella Voci con Frecce e Drag -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="text-[11px] uppercase tracking-wider text-muted border-b border-hairline">
+                <th class="py-2 w-12 text-center"></th>
+                <th class="py-2 w-[35%]">Descrizione</th>
+                <th class="py-2 w-[12%]">U.M.</th>
+                <th class="py-2 w-[12%]">Q.tà</th>
+                <th class="py-2 w-[15%]">Prezzo (€)</th>
+                <th class="py-2 text-right">Totale</th>
+                <th class="py-2 w-8"></th>
+              </tr>
+            </thead>
+            <tbody id="items-container" class="divide-y divide-hairline/70 text-sm">
+              <!-- Righe aggiunte qui -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="text-right mt-3 pt-3 border-t border-hairline">
+          <p class="text-sm text-muted">Totale Lavorazioni: <span id="totale-lavorazioni-wizard" class="font-mono font-bold text-ink text-lg">€ 0,00</span></p>
+        </div>
+      </div>
+
+      <!-- STEP 4: EXTRA (Sconti, IVA, Pagamenti) -->
+      <div id="step-4" class="step-content hidden space-y-4">
+        <h2 class="text-xl font-bold text-ink mb-4">Sconti, IVA e Pagamenti</h2>
+        
+        <!-- Sconto -->
+        <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-hairline">
+          <input type="checkbox" id="chk-sconto" class="w-4 h-4 accent-brand rounded">
+          <div class="flex-1">
+            <label for="chk-sconto" class="font-semibold text-sm text-ink cursor-pointer">Applica Sconto</label>
+          </div>
+          <div class="w-20">
+            <div class="relative">
+              <input type="number" id="input-sconto" value="0" min="0" max="100" class="w-full p-1.5 pr-6 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-right text-sm" disabled>
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-muted text-xs">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- IVA -->
+        <div class="flex items-center gap-3 bg-gray-50 p-3 rounded-xl border border-hairline">
+          <input type="checkbox" id="chk-iva" checked class="w-4 h-4 accent-brand rounded">
+          <div class="flex-1">
+            <label for="chk-iva" class="font-semibold text-sm text-ink cursor-pointer">Applica IVA</label>
+          </div>
+          <div class="w-20">
+            <div class="relative">
+              <input type="number" id="input-iva" value="10" min="0" max="100" class="w-full p-1.5 pr-6 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-right text-sm">
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-muted text-xs">%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pagamenti -->
+        <div class="flex flex-col gap-2 bg-gray-50 p-3 rounded-xl border border-hairline">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" id="chk-pagamenti" checked class="w-4 h-4 accent-brand rounded">
+            <div>
+              <label for="chk-pagamenti" class="font-semibold text-sm text-ink cursor-pointer">Includi Modalità di Pagamento</label>
+            </div>
+          </div>
+          <textarea id="input-pagamenti" rows="3" class="w-full mt-1 p-2 border border-hairline rounded-lg focus:ring-2 focus:ring-brand outline-none text-sm placeholder-gray-400 placeholder:italic" placeholder="Esempio: Acconto del 30% alla firma del contratto. Saldo del 70% a fine lavori, previa verifica e collaudo.">Acconto del 30% alla firma. Saldo del 70% a fine lavori.</textarea>
+        </div>
+      </div>
+
+      <!-- Pulsanti Navigazione Wizard -->
+      <div class="no-print flex justify-between items-center mt-6 pt-4 border-t border-hairline">
+        <button id="btn-prev" onclick="prevStep()" class="px-4 py-2 text-muted font-semibold hover:bg-gray-100 rounded-lg transition hidden text-sm">Indietro</button>
+        <button id="btn-next" onclick="nextStep()" class="px-6 py-2 bg-brand text-white font-semibold rounded-lg hover:bg-brand/90 transition ml-auto shadow-md text-sm">Avanti</button>
+        <button id="btn-generate" onclick="generatePreview()" class="px-6 py-2 bg-accent text-white font-semibold rounded-lg hover:bg-accent/90 transition ml-auto shadow-md hidden text-sm">Genera Anteprima</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCHERMATA 6: ANTEPRIMA & STAMPA -->
+  <div id="screen-preview" class="hidden flex-1 w-full pb-6">
+    
+    <!-- Barra Azioni Web -->
+    <div class="no-print max-w-4xl mx-auto mb-3 flex flex-wrap items-center justify-between gap-4 bg-ink text-white px-4 py-2 rounded-xl shadow-lg mt-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+        <span class="text-xs font-medium text-neutral-200">Anteprima Preventivo</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- TASTO MODIFICA FIXATO -->
+        <button onclick="editQuote()" class="inline-flex items-center gap-1.5 bg-gray-700 hover:bg-gray-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+          Modifica
+        </button>
+        <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-brand hover:bg-brand/90 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+          Stampa / Salva PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- FOGLIO A4 PREVENTIVO -->
+    <main class="print-sheet max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl border border-hairline overflow-hidden text-sm" id="printable-area">
+      
+      <!-- HEADER PREVENTIVO (Colori Originali) -->
+      <header id="print-header" class="header-print bg-white px-6 py-6 border-b-4 border-brand relative overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-6 relative z-10">
+          
+          <!-- Logo e Ditta -->
+          <div class="space-y-3">
+            <svg viewBox="0 0 300 150" class="w-32">
+              <path d="M 20 60 L 150 10 L 280 60" fill="none" stroke="#8B3A3A" stroke-width="4" stroke-linecap="round"/>
+              <rect x="60" y="30" width="10" height="25" fill="none" stroke="#8B3A3A" stroke-width="3"/>
+              <rect x="40" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="90" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="140" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="190" y="80" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="65" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="115" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <rect x="165" y="100" width="50" height="20" fill="none" stroke="#8B3A3A" stroke-width="2"/>
+              <text x="150" y="45" text-anchor="middle" font-family="'Playfair Display', serif" font-size="32" font-weight="bold" fill="#2E5B3A" font-style="italic">New Edil</text>
+              <text x="150" y="65" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#2E5B3A" font-style="italic">di Messina Giuseppe</text>
+            </svg>
+            <div class="text-[10px] text-gray-600 leading-tight" id="print-ditta-info"></div>
+          </div>
+
+          <!-- Dati Preventivo -->
+          <div class="sm:text-right space-y-1">
+            <span class="inline-block px-2 py-0.5 rounded-full bg-brand/10 border border-brand/20 text-brand text-[9px] font-semibold uppercase tracking-widest">Preventivo</span>
+            <div class="font-mono text-xl font-bold tracking-tight text-ink" id="print-numero">#PRV-2026-001</div>
+            <div class="text-[10px]"><span class="uppercase tracking-wider text-muted">Data:</span> <span class="font-mono text-ink" id="print-data"></span></div>
+          </div>
+        </div>
+      </header>
+
+      <div class="content-print px-6 py-4 space-y-5">
+        
+        <!-- Info Cliente e Cantiere -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="border border-gray-200 rounded-xl p-4 bg-gray-50">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-accent">Committente</span>
+            <h2 class="text-sm font-bold text-ink mt-1" id="print-cli-nome">Nome Cliente</h2>
+            <p class="text-[11px] text-gray-600 leading-tight mt-1" id="print-cli-info"></p>
+          </div>
+          <div class="border border-gray-200 rounded-xl p-4 bg-gray-50">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-accent">Dettagli Intervento</span>
+            <h2 class="text-sm font-bold text-ink mt-1" id="print-cant-desc">Descrizione Lavori</h2>
+            <p class="text-[11px] text-gray-600 leading-tight mt-1" id="print-cant-info"></p>
+          </div>
+        </section>
+
+        <!-- Tabella Voci -->
+        <section class="space-y-2">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="text-[9px] uppercase tracking-wider text-muted border-b-2 border-gray-300">
+                <th class="py-1.5 pr-2 font-semibold w-[45%]">Descrizione</th>
+                <th class="py-1.5 px-1 font-semibold text-center w-[10%]">U.M.</th>
+                <th class="py-1.5 px-1 font-semibold text-right w-[10%]">Q.tà</th>
+                <th class="py-1.5 px-1 font-semibold text-right w-[15%]">Prezzo</th>
+                <th class="py-1.5 pl-1 font-semibold text-right w-[20%]">Totale</th>
+              </tr>
+            </thead>
+            <tbody id="print-items-container" class="divide-y divide-gray-200 text-[11px]">
+              <!-- Popolato da JS -->
+            </tbody>
+          </table>
+        </section>
+
+        <!-- Totali -->
+        <section class="flex justify-end pt-2">
+          <div class="w-full sm:w-1/2 space-y-1 text-[11px]">
+            <div class="flex justify-between text-gray-600">
+              <span>Totale Lavorazioni</span>
+              <span class="font-mono tabular-nums" id="print-tot-lav">€ 0,00</span>
+            </div>
+            <div class="flex justify-between text-accent font-semibold hidden" id="print-row-sconto">
+              <span>Sconto</span>
+              <span class="font-mono tabular-nums" id="print-val-sconto">- € 0,00</span>
+            </div>
+            <div class="flex justify-between text-gray-600" id="print-row-iva">
+              <span>IVA</span>
+              <span class="font-mono tabular-nums" id="print-val-iva">€ 0,00</span>
+            </div>
+            <div class="flex justify-between text-sm font-bold text-ink border-t-2 border-brand pt-1.5 mt-1.5">
+              <span>TOTALE</span>
+              <span class="font-mono tabular-nums" id="print-tot-finale">€ 0,00</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pagamenti -->
+        <section class="border border-gray-200 rounded-xl p-3 hidden" id="print-sezione-pagamenti">
+          <h4 class="text-[10px] font-bold uppercase tracking-wider text-ink mb-1">Modalità di Pagamento</h4>
+          <p class="text-[11px] text-gray-600 whitespace-pre-line" id="print-pagamenti-testo"></p>
+        </section>
+
+        <!-- Firme -->
+        <section class="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-8">
+          <div class="space-y-6">
+            <p class="text-[9px] uppercase tracking-widest text-muted">Per l'Impresa</p>
+            <div class="border-b border-gray-400 pb-1 text-[9px] text-gray-400 italic">Timbro e Firma</div>
+          </div>
+          <div class="space-y-6">
+            <p class="text-[9px] uppercase tracking-widest text-muted">Per Accettazione Committente</p>
+            <div class="border-b border-gray-400 pb-1 text-[9px] text-gray-400 italic">Firma per approvazione</div>
+          </div>
+        </section>
+
+      </div>
+      
+      <footer class="bg-gray-50 border-t border-gray-200 px-6 py-2 text-center text-[9px] text-gray-500">
+        New Edil di Messina Giuseppe · Documento generato digitalmente
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // --- STATO DELL'APP ---
+    let companyData = JSON.parse(localStorage.getItem('newEdil_company')) || null;
+    let currentStep = 1;
+    let selectedTemplate = 'color';
+    let quoteData = {
+      client: {}, site: {}, items: [],
+      discount: { enabled: false, value: 0 },
+      vat: { enabled: true, value: 10 },
+      payment: { enabled: true, text: '' },
+      quoteNumber: ''
+    };
+
+    const quickItems = [
+      { desc: 'Smaltimento rifiuti edili', um: 'a corpo', qty: 1, price: 0 },
+      { desc: 'Montaggio/Smontaggio ponteggio', um: 'a corpo', qty: 1, price: 0 },
+      { desc: 'Noleggio escavatore', um: 'giorni', qty: 1, price: 0 },
+      { desc: 'Pulizia finale di cantiere', um: 'a corpo', qty: 1, price: 0 },
+      { desc: 'Oneri per sicurezza', um: 'a corpo', qty: 1, price: 0 }
+    ];
+
+    // --- INIZIALIZZAZIONE ---
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => { document.getElementById('loading-bar').style.width = '100%'; }, 100);
+      setTimeout(() => {
+        document.getElementById('screen-loading').classList.add('opacity-0');
+        setTimeout(() => {
+          document.getElementById('screen-loading').classList.add('hidden');
+          if (companyData) { showScreen('screen-home'); } else { showScreen('screen-setup'); }
+        }, 500);
+      }, 2000);
+      generateQuoteNumber();
+    });
+
+    function showScreen(screenId) {
+      ['screen-setup', 'screen-home', 'screen-template', 'screen-wizard', 'screen-preview'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById(screenId).classList.remove('hidden');
+      window.scrollTo(0,0);
+    }
+
+    function generateQuoteNumber() {
+      const year = new Date().getFullYear();
+      const savedNum = localStorage.getItem('newEdil_lastQuoteNum');
+      let nextNum = savedNum ? parseInt(savedNum) + 1 : 1;
+      const formatted = `PRV-${year}-${String(nextNum).padStart(3, '0')}`;
+      document.getElementById('cant-numero').value = formatted;
+      return formatted;
+    }
+
+    // --- SETUP AZIENDA ---
+    document.getElementById('form-company').addEventListener('submit', (e) => {
+      e.preventDefault();
+      companyData = {
+        nome: document.getElementById('setup-nome').value,
+        piva: document.getElementById('setup-piva').value,
+        indirizzo: document.getElementById('setup-indirizzo').value,
+        tel1: document.getElementById('setup-tel1').value,
+        tel2: document.getElementById('setup-tel2').value
+      };
+      localStorage.setItem('newEdil_company', JSON.stringify(companyData));
+      showScreen('screen-home');
+    });
+
+    function openSettings() {
+      if(companyData) {
+        document.getElementById('setup-nome').value = companyData.nome;
+        document.getElementById('setup-piva').value = companyData.piva;
+        document.getElementById('setup-indirizzo').value = companyData.indirizzo;
+        document.getElementById('setup-tel1').value = companyData.tel1;
+        document.getElementById('setup-tel2').value = companyData.tel2 || '';
+      }
+      showScreen('screen-setup');
+    }
+
+    // --- SCELTA TEMPLATE & NUOVO PREVENTIVO ---
+    function openTemplateSelect() {
+      showScreen('screen-template');
+    }
+
+    function startNewQuote(templateType) {
+      selectedTemplate = templateType;
+      
+      quoteData = {
+        client: {}, site: {}, items: [],
+        discount: { enabled: false, value: 0 },
+        vat: { enabled: true, value: 10 },
+        payment: { enabled: true, text: 'Acconto del 30% alla firma. Saldo del 70% a fine lavori.' }
+      };
+      
+      // Reset form
+      document.getElementById('cli-nome').value = '';
+      document.getElementById('cli-indirizzo').value = '';
+      document.getElementById('cli-cf').value = '';
+      document.getElementById('cli-tel').value = '';
+      document.getElementById('cli-email').value = '';
+      document.getElementById('cant-indirizzo').value = '';
+      document.getElementById('cant-descrizione').value = '';
+      document.getElementById('cant-durata').value = '';
+      
+      generateQuoteNumber();
+      document.getElementById('items-container').innerHTML = '';
+      
+      // Quick Add Setup
+      const qaContainer = document.getElementById('quick-add-container');
+      qaContainer.innerHTML = '';
+      quickItems.forEach(item => {
+        const btn = document.createElement('button');
+        btn.className = "bg-white border border-brand/30 text-brand px-2 py-1 rounded text-xs font-medium hover:bg-brand hover:text-white transition";
+        btn.innerText = item.desc;
+        btn.onclick = () => addRow(item);
+        qaContainer.appendChild(btn);
+      });
+
+      // Reset checkbox step 4
+      document.getElementById('chk-sconto').checked = false;
+      document.getElementById('input-sconto').value = 0;
+      document.getElementById('input-sconto').disabled = true;
+      document.getElementById('chk-iva').checked = true;
+      document.getElementById('input-iva').value = 10;
+      document.getElementById('chk-pagamenti').checked = true;
+
+      goToStep(1);
+      showScreen('screen-wizard');
+    }
+
+    // --- WIZARD LOGIC ---
+    function goToStep(step) {
+      currentStep = step;
+      document.querySelectorAll('.step-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`step-${step}`).classList.remove('hidden');
+      
+      for(let i=1; i<=4; i++) {
+        const ind = document.getElementById(`step-indicator-${i}`);
+        const circle = ind.querySelector('span');
+        if(i <= step) {
+          ind.classList.remove('opacity-50');
+          circle.classList.replace('bg-gray-200', 'bg-brand');
+          circle.classList.replace('text-gray-600', 'text-white');
+        } else {
+          ind.classList.add('opacity-50');
+          circle.classList.replace('bg-brand', 'bg-gray-200');
+          circle.classList.replace('text-white', 'text-gray-600');
+        }
+      }
+      document.getElementById('btn-prev').style.display = step === 1 ? 'none' : 'block';
+      document.getElementById('btn-next').style.display = step === 4 ? 'none' : 'block';
+      document.getElementById('btn-generate').style.display = step === 4 ? 'block' : 'none';
+    }
+
+    function prevStep() { if(currentStep > 1) goToStep(currentStep - 1); }
+    function nextStep() { if(currentStep < 4) goToStep(currentStep + 1); }
+
+    // --- GESTIONE VOCI (Aggiunta, Spostamento, Calcolo) ---
+    function addRow(item = null) {
+      const container = document.getElementById('items-container');
+      const tr = document.createElement('tr');
+      tr.className = "hover:bg-gray-50 transition group";
+      
+      const desc = item ? item.desc : '';
+      const um = item ? item.um : 'a corpo';
+      const qty = item ? item.qty : 1;
+      const price = item ? item.price : 0;
+
+      tr.innerHTML = `
+        <td class="py-1 px-1 text-center align-middle">
+          <div class="flex items-center justify-center gap-1">
+            <div class="flex flex-col text-gray-400">
+              <button onclick="moveRow(this, -1)" class="hover:text-brand text-[10px] leading-none">▲</button>
+              <button onclick="moveRow(this, 1)" class="hover:text-brand text-[10px] leading-none">▼</button>
+            </div>
+            <div class="drag-handle text-gray-300 hover:text-gray-600 font-bold px-1 select-none" title="Trascina per spostare">⋮⋮</div>
+          </div>
+        </td>
+        <td class="py-1 pr-2"><input type="text" class="w-full p-1 border border-gray-200 rounded focus:ring-1 focus:ring-brand outline-none text-xs item-desc" value="${desc}"></td>
+        <td class="py-1 px-1">
+          <select class="w-full p-1 border border-gray-200 rounded focus:ring-1 focus:ring-brand outline-none text-xs item-um">
+            <option ${um === 'a corpo' ? 'selected' : ''}>a corpo</option>
+            <option ${um === 'mq' ? 'selected' : ''}>mq</option>
+            <option ${um === 'm' ? 'selected' : ''}>m</option>
+            <option ${um === 'cm' ? 'selected' : ''}>cm</option>
+            <option ${um === 'mm' ? 'selected' : ''}>mm</option>
+            <option ${um === 'ml' ? 'selected' : ''}>ml</option>
+            <option ${um === 'quantità' ? 'selected' : ''}>quantità</option>
+            <option ${um === 'numero' ? 'selected' : ''}>numero</option>
+            <option ${um === 'giorni' ? 'selected' : ''}>giorni</option>
+            <option ${um === 'litri' ? 'selected' : ''}>litri</option>
+            <option ${um === 'kg' ? 'selected' : ''}>kg</option>
+          </select>
+        </td>
+        <td class="py-1 px-1"><input type="number" class="w-full p-1 border border-gray-200 rounded focus:ring-1 focus:ring-brand outline-none text-xs text-right item-qty" value="${qty}"></td>
+        <td class="py-1 px-1"><input type="number" class="w-full p-1 border border-gray-200 rounded focus:ring-1 focus:ring-brand outline-none text-xs text-right item-price" value="${price}"></td>
+        <td class="py-1 pl-2 text-right font-mono text-xs font-semibold item-total">€ 0,00</td>
+        <td class="py-1 pl-1 text-center"><button onclick="this.closest('tr').remove(); updateTotalsWizard();" class="text-red-400 hover:text-red-600 font-bold px-1">&times;</button></td>
+      `;
+      container.appendChild(tr);
+
+      tr.querySelectorAll('input').forEach(input => {
+        input.addEventListener('input', updateTotalsWizard);
+      });
+
+      // Setup Drag and Drop
+      const handle = tr.querySelector('.drag-handle');
+      handle.draggable = true;
+      handle.addEventListener('dragstart', (e) => {
+        tr.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/html', tr.innerHTML);
+      });
+      handle.addEventListener('dragend', () => {
+        tr.classList.remove('dragging');
+      });
+      
+      tr.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const dragging = document.querySelector('.dragging');
+        if (dragging && dragging !== tr) {
+          const bounding = tr.getBoundingClientRect();
+          const offset = e.clientY - bounding.top;
+          if (offset > bounding.height / 2) {
+            tr.parentNode.insertBefore(dragging, tr.nextSibling);
+          } else {
+            tr.parentNode.insertBefore(dragging, tr);
+          }
+        }
+      });
+
+      updateTotalsWizard();
+    }
+
+    function addEmptyRow() { addRow(); }
+
+    function moveRow(btn, direction) {
+      const tr = btn.closest('tr');
+      if (direction === -1 && tr.previousElementSibling) {
+        tr.parentNode.insertBefore(tr, tr.previousElementSibling);
+      } else if (direction === 1 && tr.nextElementSibling) {
+        tr.parentNode.insertBefore(tr.nextElementSibling, tr);
+      }
+      updateTotalsWizard();
+    }
+
+    function updateTotalsWizard() {
+      let total = 0;
+      document.querySelectorAll('#items-container tr').forEach(tr => {
+        const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+        const rowTotal = qty * price;
+        tr.querySelector('.item-total').innerText = formatCurrency(rowTotal);
+        total += rowTotal;
+      });
+      document.getElementById('totale-lavorazioni-wizard').innerText = formatCurrency(total);
+    }
+
+    // --- GESTIONE STEP 4 EXTRA ---
+    document.getElementById('chk-sconto').addEventListener('change', (e) => {
+      document.getElementById('input-sconto').disabled = !e.target.checked;
+    });
+    document.getElementById('chk-iva').addEventListener('change', (e) => {
+      document.getElementById('input-iva').disabled = !e.target.checked;
+    });
+    document.getElementById('chk-pagamenti').addEventListener('change', (e) => {
+      document.getElementById('input-pagamenti').disabled = !e.target.checked;
+    });
+
+    // --- GENERAZIONE PREVENTIVO ---
+    function generatePreview() {
+      // Raccogli dati Cliente
+      quoteData.client = {
+        nome: document.getElementById('cli-nome').value || 'Cliente non specificato',
+        indirizzo: document.getElementById('cli-indirizzo').value || '',
+        cf: document.getElementById('cli-cf').value || '',
+        tel: document.getElementById('cli-tel').value || '',
+        email: document.getElementById('cli-email').value || ''
+      };
+
+      // Raccogli dati Cantiere
+      quoteData.site = {
+        indirizzo: document.getElementById('cant-indirizzo').value || '',
+        descrizione: document.getElementById('cant-descrizione').value || '',
+        durata: document.getElementById('cant-durata').value || '',
+        numero: document.getElementById('cant-numero').value || generateQuoteNumber()
+      };
+
+      // Raccogli Voci (rispettando l'ordine visuale)
+      quoteData.items = [];
+      document.querySelectorAll('#items-container tr').forEach(tr => {
+        quoteData.items.push({
+          desc: tr.querySelector('.item-desc').value,
+          um: tr.querySelector('.item-um').value,
+          qty: parseFloat(tr.querySelector('.item-qty').value) || 0,
+          price: parseFloat(tr.querySelector('.item-price').value) || 0
+        });
+      });
+
+      // Raccogli Extra
+      quoteData.discount = {
+        enabled: document.getElementById('chk-sconto').checked,
+        value: parseFloat(document.getElementById('input-sconto').value) || 0
+      };
+      quoteData.vat = {
+        enabled: document.getElementById('chk-iva').checked,
+        value: parseFloat(document.getElementById('input-iva').value) || 0
+      };
+      quoteData.payment = {
+        enabled: document.getElementById('chk-pagamenti').checked,
+        text: document.getElementById('input-pagamenti').value
+      };
+
+      // Popola e mostra
+      populatePrintTemplate();
+      showScreen('screen-preview');
+    }
+
+    // FIX TASTO MODIFICA
+    function editQuote() {
+      showScreen('screen-wizard');
+      goToStep(3); // Torna alla schermata delle voci
+    }
+
+    function populatePrintTemplate() {
+      // Gestione Template B/N vs Colore
+      const header = document.getElementById('print-header');
+      const printSheet = document.getElementById('printable-area');
+      const svgLogo = header.querySelector('svg');
+
+      if (selectedTemplate === 'bw') {
+        header.classList.remove('border-brand');
+        header.classList.add('border-gray-800');
+        printSheet.classList.add('bw-theme');
+        // Rendi il logo nero
+        svgLogo.querySelectorAll('path, rect').forEach(el => el.setAttribute('stroke', '#000000'));
+        svgLogo.querySelectorAll('text').forEach(el => el.setAttribute('fill', '#000000'));
+      } else {
+        header.classList.remove('border-gray-800');
+        header.classList.add('border-brand');
+        printSheet.classList.remove('bw-theme');
+        // Ripristina colori logo
+        svgLogo.querySelectorAll('path, rect').forEach(el => el.setAttribute('stroke', '#8B3A3A'));
+        svgLogo.querySelectorAll('text').forEach(el => el.setAttribute('fill', '#2E5B3A'));
+      }
+
+      // Dati Ditta
+      document.getElementById('print-ditta-info').innerHTML = `
+        ${companyData.indirizzo}<br>
+        P.IVA: ${companyData.piva}<br>
+        Tel: ${companyData.tel1} ${companyData.tel2 ? '- ' + companyData.tel2 : ''}
+      `;
+
+      document.getElementById('print-numero').innerText = '#' + quoteData.site.numero;
+      document.getElementById('print-data').innerText = new Date().toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
+
+      // Cliente
+      document.getElementById('print-cli-nome').innerText = quoteData.client.nome;
+      document.getElementById('print-cli-info').innerHTML = `
+        ${quoteData.client.indirizzo}<br>
+        ${quoteData.client.cf ? 'C.F./P.IVA: ' + quoteData.client.cf + '<br>' : ''}
+        ${quoteData.client.tel ? 'Tel: ' + quoteData.client.tel : ''}
+      `;
+
+      // Cantiere
+      document.getElementById('print-cant-desc').innerText = quoteData.site.descrizione;
+      document.getElementById('print-cant-info').innerHTML = `
+        <strong>Cantiere:</strong> ${quoteData.site.indirizzo}<br>
+        ${quoteData.site.durata ? '<strong>Durata:</strong> ' + quoteData.site.durata + ' gg' : ''}
+      `;
+
+      // Voci
+      const tbody = document.getElementById('print-items-container');
+      tbody.innerHTML = '';
+      let totalLav = 0;
+
+      quoteData.items.forEach(item => {
+        const rowTotal = item.qty * item.price;
+        totalLav += rowTotal;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 pr-2 font-medium text-ink">${item.desc}</td>
+          <td class="py-1.5 px-1 text-center font-mono text-[10px] text-muted">${item.um}</td>
+          <td class="py-1.5 px-1 text-right font-mono tabular-nums text-muted">${item.qty.toLocaleString('it-IT')}</td>
+          <td class="py-1.5 px-1 text-right font-mono tabular-nums text-muted">${formatCurrency(item.price)}</td>
+          <td class="py-1.5 pl-1 text-right font-mono font-medium tabular-nums text-ink">${formatCurrency(rowTotal)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('print-tot-lav').innerText = formatCurrency(totalLav);
+      
+      // Sconto
+      let scontoAmount = 0;
+      if (quoteData.discount.enabled && quoteData.discount.value > 0) {
+        scontoAmount = totalLav * (quoteData.discount.value / 100);
+        document.getElementById('print-row-sconto').classList.remove('hidden');
+        document.getElementById('print-val-sconto').innerText = `- ${formatCurrency(scontoAmount)} (${quoteData.discount.value}%)`;
+      } else {
+        document.getElementById('print-row-sconto').classList.add('hidden');
+      }
+
+      const subtotale = totalLav - scontoAmount;
+
+      // IVA
+      let ivaAmount = 0;
+      if (quoteData.vat.enabled) {
+        ivaAmount = subtotale * (quoteData.vat.value / 100);
+        document.getElementById('print-row-iva').classList.remove('hidden');
+        document.getElementById('print-val-iva').innerText = `${formatCurrency(ivaAmount)} (${quoteData.vat.value}%)`;
+      } else {
+        document.getElementById('print-row-iva').classList.add('hidden');
+      }
+
+      document.getElementById('print-tot-finale').innerText = formatCurrency(subtotale + ivaAmount);
+
+      // Pagamenti
+      if (quoteData.payment.enabled && quoteData.payment.text) {
+        document.getElementById('print-sezione-pagamenti').classList.remove('hidden');
+        document.getElementById('print-pagamenti-testo').innerText = quoteData.payment.text;
+      } else {
+        document.getElementById('print-sezione-pagamenti').classList.add('hidden');
+      }
+
+      // Aggiorna progressivo
+      let nextNum = parseInt(quoteData.site.numero.replace(/\D/g, '').slice(-3)) || 1;
+      localStorage.setItem('newEdil_lastQuoteNum', nextNum);
+    }
+
+    function formatCurrency(value) {
+      return '€ ' + value.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+  </script>
+</body>
+</html>
